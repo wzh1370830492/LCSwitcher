@@ -1775,7 +1775,7 @@ static void LCApplyScreenScaleNow(void) {
 
     _contentContainerView = [[UIView alloc] initWithFrame:self.bounds];
     _contentContainerView.clipsToBounds = YES;
-    _contentContainerView.backgroundColor = [UIColor colorWithRed:0.06 green:0.07 blue:0.11 alpha:0.55];
+    _contentContainerView.backgroundColor = [UIColor colorWithRed:0.06 green:0.07 blue:0.11 alpha:0.24];
     _contentContainerView.layer.cornerRadius = 32.0;
     _contentContainerView.layer.cornerCurve = kCACornerCurveContinuous;
     [self addSubview:_contentContainerView];
@@ -1802,8 +1802,6 @@ static void LCApplyScreenScaleNow(void) {
     _scrollView = [[UIScrollView alloc] init];
     _scrollView.translatesAutoresizingMaskIntoConstraints = NO;
     _scrollView.showsVerticalScrollIndicator = NO;
-    _scrollView.showsHorizontalScrollIndicator = NO;
-    _scrollView.indicatorStyle = UIScrollViewIndicatorStyleBlack;
     _scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     _scrollView.alwaysBounceVertical = YES;
     _scrollView.contentInset = UIEdgeInsetsMake(14.0, 0.0, 76.0, 0.0);
@@ -3707,10 +3705,6 @@ static const CGFloat LCTaskCardHeaderHeight = 38.0;
 }
 
 - (BOOL)shouldAutorotate {
-    return YES;
-}
-
-- (BOOL)prefersHomeIndicatorAutoHidden {
     return YES;
 }
 
