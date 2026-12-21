@@ -274,6 +274,14 @@ static BOOL LCSharedShowAppNames(void) {
     return YES;
 }
 
+static CGFloat LCSharedLongPressCloseDuration(void) {
+    NSNumber *n = LCLoadSharedConfig()[@"longPressCloseDuration"];
+    if ([n isKindOfClass:[NSNumber class]]) {
+        return (CGFloat)fmin(fmax(n.doubleValue, 0.1), 1.0);
+    }
+    return 0.3;
+}
+
 static NSArray<NSString *> *LCSharedPinnedFolders(void) {
     NSArray *arr = LCLoadSharedConfig()[@"pinnedFolders"];
     return [arr isKindOfClass:[NSArray class]] ? arr : @[];
@@ -2457,7 +2465,7 @@ static void LCApplyScreenScaleNow(void) {
     [card addTarget:self action:@selector(handleTileTouchUp:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
     [card addTarget:self action:@selector(handleAppCardTapped:) forControlEvents:UIControlEventTouchUpInside];
     UILongPressGestureRecognizer *cardLP = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleAppCardLongPressed:)];
-    cardLP.minimumPressDuration = 0.3;
+    cardLP.minimumPressDuration = LCSharedLongPressCloseDuration();
     [card addGestureRecognizer:cardLP];
     return card;
 }
@@ -2556,7 +2564,7 @@ static void LCApplyScreenScaleNow(void) {
     [tile addTarget:self action:@selector(handleTileTouchUp:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
     [tile addTarget:self action:@selector(handleAppCardTapped:) forControlEvents:UIControlEventTouchUpInside];
     UILongPressGestureRecognizer *tileLP = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleAppCardLongPressed:)];
-    tileLP.minimumPressDuration = 0.3;
+    tileLP.minimumPressDuration = LCSharedLongPressCloseDuration();
     [tile addGestureRecognizer:tileLP];
     return tile;
 }
@@ -2608,6 +2616,8 @@ static void LCReleaseModalHostWindowIfUnused(void);
     NSUInteger _gridColumns;
     BOOL _showAppNames;
     UILabel *_opacityValueLabel;
+    CGFloat _longPressCloseDuration;
+    UILabel *_longPressValueLabel;
 }
 
 - (instancetype)init {
@@ -2628,6 +2638,7 @@ static void LCReleaseModalHostWindowIfUnused(void);
     _defaultFollowRotate = LCSharedDefaultFollowSystemOrientation();
     _gridColumns = LCSharedGridColumns();
     _showAppNames = LCSharedShowAppNames();
+    _longPressCloseDuration = LCSharedLongPressCloseDuration();
     self.tableView.allowsSelection = NO;
 }
 
@@ -2655,7 +2666,8 @@ static void LCReleaseModalHostWindowIfUnused(void);
         @"collapsedOpacity": @(fmin(fmax((double)_collapsedOpacity, 0.4), 1.0)),
         @"defaultFollowSystemOrientation": @(_defaultFollowRotate),
         @"gridColumns": @(validCols),
-        @"showAppNames": @(_showAppNames)
+        @"showAppNames": @(_showAppNames),
+        @"longPressCloseDuration": @(fmin(fmax((double)_longPressCloseDuration, 0.1), 1.0))
     });
 }
 
@@ -2685,7 +2697,7 @@ static void LCReleaseModalHostWindowIfUnused(void);
         return [_sidebarStyle isEqualToString:@"floatingBead"] ? 4 : 2;
     }
     if (section == 1) {
-        return 2;
+        return 3;
     }
     return 1;
 }
@@ -2701,7 +2713,7 @@ static void LCReleaseModalHostWindowIfUnused(void);
         return @"单任务与多任务实时共用；按住液态边框 0.5 秒可上下拖动或左右换边。";
     }
     if (section == 1) {
-        return @"支持列表与 3/4/5 列切换及隐藏应用名；抽屉内长按应用0.3秒关闭对应进程，关闭后抽屉自动收回。";
+        return @"支持列表与 3/4/5 列切换及隐藏应用名；抽屉内长按应用关闭对应进程（时长可在下方调节，默认0.3秒），关闭后抽屉自动收回。";
     }
     return @"开启后单开应用默认随系统重力感应与竖排锁自由旋转（可在抽屉内按单应用随时切换）。";
 }
@@ -2796,12 +2808,44 @@ static void LCReleaseModalHostWindowIfUnused(void);
             seg.selectedSegmentIndex = (_gridColumns == 1) ? 0 : ((_gridColumns == 3) ? 1 : ((_gridColumns == 4) ? 2 : 3));
             [seg addTarget:self action:@selector(handleGridColumnsChanged:) forControlEvents:UIControlEventValueChanged];
             cell.accessoryView = seg;
-        } else {
+        } else if (indexPath.row == 1) {
             cell.textLabel.text = @"宫格显示应用名";
             UISwitch *sw = [[UISwitch alloc] init];
             sw.on = _showAppNames;
             [sw addTarget:self action:@selector(handleShowNamesChanged:) forControlEvents:UIControlEventValueChanged];
             cell.accessoryView = sw;
+        } else {
+            UIStackView *vStack = [[UIStackView alloc] init];
+            vStack.axis = UILayoutConstraintAxisVertical;
+            vStack.spacing = 6.0;
+            vStack.translatesAutoresizingMaskIntoConstraints = NO;
+            UIStackView *hStack = [[UIStackView alloc] init];
+            hStack.axis = UILayoutConstraintAxisHorizontal;
+            UILabel *titleLbl = [[UILabel alloc] init];
+            titleLbl.text = @"长按关闭时长";
+            titleLbl.font = [UIFont systemFontOfSize:16.0];
+            UILabel *valLbl = [[UILabel alloc] init];
+            valLbl.text = [NSString stringWithFormat:@"%.2f秒", (double)_longPressCloseDuration];
+            valLbl.font = [UIFont monospacedDigitSystemFontOfSize:14.0 weight:UIFontWeightSemibold];
+            valLbl.textColor = [UIColor secondaryLabelColor];
+            _longPressValueLabel = valLbl;
+            [hStack addArrangedSubview:titleLbl];
+            [hStack addArrangedSubview:valLbl];
+            UISlider *slider = [[UISlider alloc] init];
+            slider.minimumValue = 0.10f;
+            slider.maximumValue = 1.00f;
+            slider.value = (float)_longPressCloseDuration;
+            slider.continuous = YES;
+            [slider addTarget:self action:@selector(handleLongPressDurationChanged:) forControlEvents:UIControlEventValueChanged];
+            [vStack addArrangedSubview:hStack];
+            [vStack addArrangedSubview:slider];
+            [cell.contentView addSubview:vStack];
+            [NSLayoutConstraint activateConstraints:@[
+                [vStack.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor constant:10.0],
+                [vStack.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor constant:-10.0],
+                [vStack.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:16.0],
+                [vStack.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-16.0]
+            ]];
         }
     } else {
         cell.textLabel.text = @"单开默认随系统旋转";
@@ -2844,6 +2888,13 @@ static void LCReleaseModalHostWindowIfUnused(void);
     CGFloat stepped = roundf(slider.value * 20.0f) / 20.0f;
     _collapsedOpacity = stepped;
     _opacityValueLabel.text = [NSString stringWithFormat:@"%d%%", (int)lroundf((float)stepped * 100.0f)];
+    [self persistConfig];
+}
+
+- (void)handleLongPressDurationChanged:(UISlider *)slider {
+    CGFloat stepped = roundf(slider.value * 20.0f) / 20.0f;
+    _longPressCloseDuration = fmin(fmax(stepped, 0.1), 1.0);
+    _longPressValueLabel.text = [NSString stringWithFormat:@"%.2f秒", (double)_longPressCloseDuration];
     [self persistConfig];
 }
 
