@@ -8,7 +8,8 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUTPUT_NAME="LCSwitcher"
-DYLIB_OUT="${SCRIPT_DIR}/${OUTPUT_NAME}.dylib"
+DYLIB_NAME="LCSwitcher-7"
+DYLIB_OUT="${SCRIPT_DIR}/${DYLIB_NAME}.dylib"
 DEB_DIR="${SCRIPT_DIR}/deb_package"
 
 echo "======================================================="
@@ -24,7 +25,7 @@ fi
 echo "📱 使用 iOS SDK: ${SDK_PATH}"
 
 # 2. 编译 arm64 架构 .dylib (纯原生零依赖，兼容 iOS 16+)
-echo "🔨 正在编译 ${OUTPUT_NAME}.dylib (arm64)..."
+echo "🔨 正在编译 ${DYLIB_NAME}.dylib (arm64)..."
 xcrun --sdk iphoneos clang \
     -arch arm64 \
     -miphoneos-version-min=16.0 \
@@ -32,7 +33,7 @@ xcrun --sdk iphoneos clang \
     -fobjc-arc \
     -dynamiclib \
     -fvisibility=hidden \
-    -install_name "@loader_path/${OUTPUT_NAME}.dylib" \
+    -install_name "@loader_path/${DYLIB_NAME}.dylib" \
     -framework Foundation \
     -framework UIKit \
     -framework CoreGraphics \
@@ -68,7 +69,7 @@ else
 fi
 
 FILE_SIZE=$(stat -f%z "${DYLIB_OUT}" 2>/dev/null || stat -c%s "${DYLIB_OUT}" 2>/dev/null || echo "未知")
-echo "✅ ${OUTPUT_NAME}.dylib 构建成功！"
+echo "✅ ${DYLIB_NAME}.dylib 构建成功！"
 echo "📦 文件路径: ${DYLIB_OUT}"
 echo "📏 文件大小: $((FILE_SIZE / 1024)) KB (${FILE_SIZE} bytes)"
 
@@ -105,7 +106,7 @@ Section: Tweaks
 Depends: mobilesubstrate (>= 0.9.5000)
 EOF
 
-    cp -f "${DYLIB_OUT}" "${DEB_DIR}/Library/MobileSubstrate/DynamicLibraries/"
+    cp -f "${DYLIB_OUT}" "${DEB_DIR}/Library/MobileSubstrate/DynamicLibraries/${OUTPUT_NAME}.dylib"
     cp -f "${SCRIPT_DIR}/${OUTPUT_NAME}.plist" "${DEB_DIR}/Library/MobileSubstrate/DynamicLibraries/"
 
     dpkg-deb -b -Zxz "${DEB_DIR}" "${DEB_FILE}" >/dev/null 2>&1 || \
@@ -191,7 +192,7 @@ echo "🎉 .deb 插件包已生成: ${DEB_FILE} ($((DEB_SIZE / 1024)) KB)"
 # 7. 打包为一键导入的 .zip 压缩包 (包含 .dylib 与配套 .plist)
 ZIP_FILE="${SCRIPT_DIR}/${OUTPUT_NAME}.zip"
 echo "📦 正在打包为 .zip 插件压缩包..."
-(cd "${SCRIPT_DIR}" && zip -q -9 "${ZIP_FILE}" "${OUTPUT_NAME}.dylib" "${OUTPUT_NAME}.plist")
+(cd "${SCRIPT_DIR}" && zip -q -9 "${ZIP_FILE}" "${DYLIB_NAME}.dylib" "${OUTPUT_NAME}.plist")
 ZIP_SIZE=$(stat -f%z "${ZIP_FILE}" 2>/dev/null || echo "0")
 echo "🎉 .zip 插件包已生成: ${ZIP_FILE} ($((ZIP_SIZE / 1024)) KB)"
 
