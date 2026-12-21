@@ -2214,13 +2214,24 @@ static void LCApplyScreenScaleNow(void) {
     BOOL replace = LCSharedReplacePiPWithClose();
     for (UIView *sub in _pipActionButton.subviews) {
         if ([sub isKindOfClass:[UIImageView class]]) {
-            UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:16.0 weight:UIImageSymbolWeightSemibold];
-            ((UIImageView *)sub).image = [UIImage systemImageNamed:(replace ? @"xmark" : @"pip.enter") withConfiguration:cfg];
-            ((UIImageView *)sub).tintColor = replace ? [UIColor systemRedColor] : [UIColor colorWithRed:0.42 green:0.90 blue:0.92 alpha:1.0];
+            if (replace) {
+                // 圆底红×：红色实心圆底 + 白色×，比裸×醒目好看
+                UIImageSymbolConfiguration *sizeCfg = [UIImageSymbolConfiguration configurationWithPointSize:21.0 weight:UIImageSymbolWeightBold];
+                UIImageSymbolConfiguration *colorCfg = [UIImageSymbolConfiguration configurationWithPaletteColors:@[[UIColor whiteColor], [UIColor systemRedColor]]];
+                UIImageSymbolConfiguration *cfg = [sizeCfg configurationByApplyingConfiguration:colorCfg];
+                ((UIImageView *)sub).image = [UIImage systemImageNamed:@"xmark.circle.fill" withConfiguration:cfg];
+                ((UIImageView *)sub).tintColor = [UIColor systemRedColor];
+            } else {
+                UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:16.0 weight:UIImageSymbolWeightSemibold];
+                ((UIImageView *)sub).image = [UIImage systemImageNamed:@"pip.enter" withConfiguration:cfg];
+                ((UIImageView *)sub).tintColor = [UIColor colorWithRed:0.42 green:0.90 blue:0.92 alpha:1.0];
+            }
         }
     }
     _pipActionButton.accessibilityLabel = replace ? @"关闭当前软件" : @"画中画";
-    if (replace) _pipActionButton.backgroundColor = [UIColor clearColor];
+    _pipActionButton.backgroundColor = replace ? [[UIColor systemRedColor] colorWithAlphaComponent:0.14] : [UIColor clearColor];
+    _pipActionButton.layer.borderWidth = replace ? 0.7 : 0.0;
+    _pipActionButton.layer.borderColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.38].CGColor;
 }
 
 - (void)setPiPActive:(BOOL)active {
