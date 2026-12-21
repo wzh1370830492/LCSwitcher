@@ -282,6 +282,11 @@ static CGFloat LCSharedLongPressCloseDuration(void) {
     return 0.3;
 }
 
+static BOOL LCSharedReplacePiPWithClose(void) {
+    NSNumber *n = LCLoadSharedConfig()[@"replacePiPWithClose"];
+    return [n isKindOfClass:[NSNumber class]] ? n.boolValue : NO;
+}
+
 static NSArray<NSString *> *LCSharedPinnedFolders(void) {
     NSArray *arr = LCLoadSharedConfig()[@"pinnedFolders"];
     return [arr isKindOfClass:[NSArray class]] ? arr : @[];
@@ -1691,6 +1696,7 @@ static void LCApplyScreenScaleNow(void) {
 @property (nonatomic, copy, nullable) void (^onToggleAutoRotate)(BOOL enabled);
 @property (nonatomic, copy, nullable) void (^onChangeScreenScale)(CGFloat scale);
 @property (nonatomic, copy, nullable) void (^onTogglePiP)(void);
+@property (nonatomic, copy, nullable) void (^onCloseForegroundApp)(void);
 @property (nonatomic, copy, nullable) void (^onToggleTrueFullscreen)(void);
 @property (nonatomic, copy, nullable) void (^onOpenSettings)(void);
 @property (nonatomic, copy, nullable) void (^onClose)(void);
@@ -1702,6 +1708,7 @@ static void LCApplyScreenScaleNow(void) {
 - (void)setAutoRotateRowHidden:(BOOL)hidden;
 - (void)setScreenScale:(CGFloat)scale;
 - (void)setPiPActive:(BOOL)active;
+- (void)updatePiPButtonForConfig;
 - (void)setTrueFullscreenActive:(BOOL)active;
 
 @end
@@ -1768,7 +1775,7 @@ static void LCApplyScreenScaleNow(void) {
 
     _contentContainerView = [[UIView alloc] initWithFrame:self.bounds];
     _contentContainerView.clipsToBounds = YES;
-    _contentContainerView.backgroundColor = [UIColor colorWithRed:0.06 green:0.07 blue:0.11 alpha:0.24];
+    _contentContainerView.backgroundColor = [UIColor colorWithRed:0.06 green:0.07 blue:0.11 alpha:0.55];
     _contentContainerView.layer.cornerRadius = 32.0;
     _contentContainerView.layer.cornerCurve = kCACornerCurveContinuous;
     [self addSubview:_contentContainerView];
@@ -1795,6 +1802,8 @@ static void LCApplyScreenScaleNow(void) {
     _scrollView = [[UIScrollView alloc] init];
     _scrollView.translatesAutoresizingMaskIntoConstraints = NO;
     _scrollView.showsVerticalScrollIndicator = NO;
+    _scrollView.showsHorizontalScrollIndicator = NO;
+    _scrollView.indicatorStyle = UIScrollViewIndicatorStyleBlack;
     _scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     _scrollView.alwaysBounceVertical = YES;
     _scrollView.contentInset = UIEdgeInsetsMake(14.0, 0.0, 76.0, 0.0);
@@ -2196,10 +2205,29 @@ static void LCApplyScreenScaleNow(void) {
 
 - (void)handlePiPRowTapped {
     if (self.onUserInteraction) self.onUserInteraction();
-    if (self.onTogglePiP) self.onTogglePiP();
+    if (LCSharedReplacePiPWithClose()) {
+        if (self.onCloseForegroundApp) self.onCloseForegroundApp();
+    } else if (self.onTogglePiP) {
+        self.onTogglePiP();
+    }
+}
+
+- (void)updatePiPButtonForConfig {
+    BOOL replace = LCSharedReplacePiPWithClose();
+    for (UIView *sub in _pipActionButton.subviews) {
+        if ([sub isKindOfClass:[UIImageView class]]) {
+            UIImageSymbolConfiguration *cfg = [UIImageSymbolConfiguration configurationWithPointSize:16.0 weight:UIImageSymbolWeightSemibold];
+            ((UIImageView *)sub).image = [UIImage systemImageNamed:(replace ? @"xmark" : @"pip.enter") withConfiguration:cfg];
+            ((UIImageView *)sub).tintColor = replace ? [UIColor systemRedColor] : [UIColor colorWithRed:0.42 green:0.90 blue:0.92 alpha:1.0];
+        }
+    }
+    _pipActionButton.accessibilityLabel = replace ? @"关闭当前软件" : @"画中画";
+    if (replace) _pipActionButton.backgroundColor = [UIColor clearColor];
 }
 
 - (void)setPiPActive:(BOOL)active {
+    [self updatePiPButtonForConfig];
+    if (LCSharedReplacePiPWithClose()) return;
     _pipActionButton.backgroundColor = active ? [[UIColor systemTealColor] colorWithAlphaComponent:0.32] : [UIColor clearColor];
     _pipActionTitleLabel.text = active ? @"退出画中画" : @"画中画";
 }
@@ -2618,6 +2646,7 @@ static void LCReleaseModalHostWindowIfUnused(void);
     UILabel *_opacityValueLabel;
     CGFloat _longPressCloseDuration;
     UILabel *_longPressValueLabel;
+    BOOL _replacePiPWithClose;
 }
 
 - (instancetype)init {
@@ -2639,6 +2668,7 @@ static void LCReleaseModalHostWindowIfUnused(void);
     _gridColumns = LCSharedGridColumns();
     _showAppNames = LCSharedShowAppNames();
     _longPressCloseDuration = LCSharedLongPressCloseDuration();
+    _replacePiPWithClose = LCSharedReplacePiPWithClose();
     self.tableView.allowsSelection = NO;
 }
 
@@ -2667,7 +2697,8 @@ static void LCReleaseModalHostWindowIfUnused(void);
         @"defaultFollowSystemOrientation": @(_defaultFollowRotate),
         @"gridColumns": @(validCols),
         @"showAppNames": @(_showAppNames),
-        @"longPressCloseDuration": @(fmin(fmax((double)_longPressCloseDuration, 0.1), 1.0))
+        @"longPressCloseDuration": @(fmin(fmax((double)_longPressCloseDuration, 0.1), 1.0)),
+        @"replacePiPWithClose": @(_replacePiPWithClose)
     });
 }
 
@@ -2697,7 +2728,7 @@ static void LCReleaseModalHostWindowIfUnused(void);
         return [_sidebarStyle isEqualToString:@"floatingBead"] ? 4 : 2;
     }
     if (section == 1) {
-        return 3;
+        return 4;
     }
     return 1;
 }
@@ -2814,7 +2845,7 @@ static void LCReleaseModalHostWindowIfUnused(void);
             sw.on = _showAppNames;
             [sw addTarget:self action:@selector(handleShowNamesChanged:) forControlEvents:UIControlEventValueChanged];
             cell.accessoryView = sw;
-        } else {
+        } else if (indexPath.row == 2) {
             UIStackView *vStack = [[UIStackView alloc] init];
             vStack.axis = UILayoutConstraintAxisVertical;
             vStack.spacing = 6.0;
@@ -2846,6 +2877,12 @@ static void LCReleaseModalHostWindowIfUnused(void);
                 [vStack.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:16.0],
                 [vStack.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-16.0]
             ]];
+        } else {
+            cell.textLabel.text = @"画中画按钮换成×关闭";
+            UISwitch *sw = [[UISwitch alloc] init];
+            sw.on = _replacePiPWithClose;
+            [sw addTarget:self action:@selector(handleReplacePiPChanged:) forControlEvents:UIControlEventValueChanged];
+            cell.accessoryView = sw;
         }
     } else {
         cell.textLabel.text = @"单开默认随系统旋转";
@@ -2895,6 +2932,11 @@ static void LCReleaseModalHostWindowIfUnused(void);
     CGFloat stepped = roundf(slider.value * 20.0f) / 20.0f;
     _longPressCloseDuration = fmin(fmax(stepped, 0.1), 1.0);
     _longPressValueLabel.text = [NSString stringWithFormat:@"%.2f秒", (double)_longPressCloseDuration];
+    [self persistConfig];
+}
+
+- (void)handleReplacePiPChanged:(UISwitch *)sw {
+    _replacePiPWithClose = sw.isOn;
     [self persistConfig];
 }
 
@@ -3668,6 +3710,10 @@ static const CGFloat LCTaskCardHeaderHeight = 38.0;
     return YES;
 }
 
+- (BOOL)prefersHomeIndicatorAutoHidden {
+    return YES;
+}
+
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations {
     return UIInterfaceOrientationMaskAll;
 }
@@ -3797,6 +3843,32 @@ static const CGFloat LCTaskCardHeaderHeight = 38.0;
                 NSLog(@"[LCSwitcher] ⚠️ %@", errorMessage);
             }
         }];
+    };
+    self.drawerView.onCloseForegroundApp = ^{
+        UIImpactFeedbackGenerator *feedback = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleHeavy];
+        [feedback impactOccurred];
+        [weakSelf setDrawerOpen:NO animated:YES];
+        if (!gIsMultitaskHostMode) {
+            [LCSwitcher presentTransitionAndReturnHomeWithCompletion:nil];
+            return;
+        }
+        NSString *foregroundUUID = nil;
+        id gnoix = LCGnoixBridge();
+        if (gnoix) {
+            @try { foregroundUUID = [gnoix valueForKey:@"focusedSessionUUID"]; } @catch (__unused NSException *e) {}
+        } else {
+            UIViewController *topDVC = [weakSelf topmostVisibleDecoratedSceneVC];
+            if (topDVC) {
+                @try { foregroundUUID = [topDVC valueForKey:@"dataUUID"]; } @catch (__unused NSException *e) {}
+            }
+        }
+        if (!foregroundUUID.length) return;
+        for (LCSwitcherAppInfo *app in [LCSwitcher scanInstalledApps]) {
+            if ([app.dataUUID isEqualToString:foregroundUUID]) {
+                [weakSelf closeMultitaskProcessForApp:app];
+                break;
+            }
+        }
     };
     [LCPictureInPictureManager sharedManager].onPiPStateChanged = ^(BOOL active) {
         [weakSelf.drawerView setPiPActive:active];
