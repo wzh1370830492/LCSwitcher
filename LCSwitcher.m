@@ -2457,7 +2457,7 @@ static void LCApplyScreenScaleNow(void) {
     [card addTarget:self action:@selector(handleTileTouchUp:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
     [card addTarget:self action:@selector(handleAppCardTapped:) forControlEvents:UIControlEventTouchUpInside];
     UILongPressGestureRecognizer *cardLP = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleAppCardLongPressed:)];
-    cardLP.minimumPressDuration = 0.5;
+    cardLP.minimumPressDuration = 0.3;
     [card addGestureRecognizer:cardLP];
     return card;
 }
@@ -2556,7 +2556,7 @@ static void LCApplyScreenScaleNow(void) {
     [tile addTarget:self action:@selector(handleTileTouchUp:) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
     [tile addTarget:self action:@selector(handleAppCardTapped:) forControlEvents:UIControlEventTouchUpInside];
     UILongPressGestureRecognizer *tileLP = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleAppCardLongPressed:)];
-    tileLP.minimumPressDuration = 0.5;
+    tileLP.minimumPressDuration = 0.3;
     [tile addGestureRecognizer:tileLP];
     return tile;
 }
@@ -2701,7 +2701,7 @@ static void LCReleaseModalHostWindowIfUnused(void);
         return @"单任务与多任务实时共用；按住液态边框 0.5 秒可上下拖动或左右换边。";
     }
     if (section == 1) {
-        return @"支持列表与 3/4/5 列切换及隐藏应用名；抽屉内长按应用0.5秒关闭对应进程，关闭后抽屉自动收回。";
+        return @"支持列表与 3/4/5 列切换及隐藏应用名；抽屉内长按应用0.3秒关闭对应进程，关闭后抽屉自动收回。";
     }
     return @"开启后单开应用默认随系统重力感应与竖排锁自由旋转（可在抽屉内按单应用随时切换）。";
 }
