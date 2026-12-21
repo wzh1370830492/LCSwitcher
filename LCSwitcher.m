@@ -2045,7 +2045,7 @@ static void LCApplyScreenScaleNow(void) {
                                                       titleLabel:nil
                                                           action:@selector(handleReturnHome)];
     UILongPressGestureRecognizer *homeLP = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleHomeLongPress:)];
-    homeLP.minimumPressDuration = 0.5;
+    homeLP.minimumPressDuration = LCSharedLongPressCloseDuration();
     [_homeActionButton addGestureRecognizer:homeLP];
     [_bottomButtonsStack addArrangedSubview:_homeActionButton];
 
@@ -2231,6 +2231,11 @@ static void LCApplyScreenScaleNow(void) {
 }
 
 - (void)reloadWithApps:(NSArray<LCSwitcherAppInfo *> *)apps runningFolder:(NSString *)runningFolder foregroundUUID:(nullable NSString *)foregroundUUID runningUUIDs:(nullable NSSet<NSString *> *)runningUUIDs {
+    for (UIGestureRecognizer *gr in _homeActionButton.gestureRecognizers) {
+        if ([gr isKindOfClass:[UILongPressGestureRecognizer class]]) {
+            ((UILongPressGestureRecognizer *)gr).minimumPressDuration = LCSharedLongPressCloseDuration();
+        }
+    }
     for (UIView *sub in [_stackView.arrangedSubviews copy]) {
         [_stackView removeArrangedSubview:sub];
         [sub removeFromSuperview];
