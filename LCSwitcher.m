@@ -2229,9 +2229,9 @@ static void LCApplyScreenScaleNow(void) {
         }
     }
     _pipActionButton.accessibilityLabel = replace ? @"关闭当前软件" : @"画中画";
-    _pipActionButton.backgroundColor = replace ? [[UIColor systemRedColor] colorWithAlphaComponent:0.14] : [UIColor clearColor];
-    _pipActionButton.layer.borderWidth = replace ? 0.7 : 0.0;
-    _pipActionButton.layer.borderColor = [[UIColor systemRedColor] colorWithAlphaComponent:0.38].CGColor;
+    _pipActionButton.backgroundColor = [UIColor clearColor];
+    _pipActionButton.layer.borderWidth = 0.0;
+    _pipActionButton.layer.borderColor = [UIColor clearColor].CGColor;
 }
 
 - (void)setPiPActive:(BOOL)active {
